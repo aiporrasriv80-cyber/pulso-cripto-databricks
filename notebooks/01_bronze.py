@@ -5,9 +5,20 @@ import re
 
 dbutils.widgets.text("catalog", "pulso_cripto", "Catálogo")
 dbutils.widgets.dropdown("dias", "30", ["3", "30"], "Días a consultar")
+dbutils.widgets.text("fecha_inicio", "", "Fecha inicio: YYYY-MM-DD")
+dbutils.widgets.text("fecha_fin", "", "Fecha fin: YYYY-MM-DD")
 
 CATALOG = dbutils.widgets.get("catalog").strip()
 DIAS = int(dbutils.widgets.get("dias"))
+FECHA_INICIO = dbutils.widgets.get("fecha_inicio").strip()
+FECHA_FIN = dbutils.widgets.get("fecha_fin").strip()
+
+if bool(FECHA_INICIO) != bool(FECHA_FIN):
+    raise ValueError("Debes completar ambas fechas o dejar ambas vacías.")
+
+MODO_BACKFILL = bool(FECHA_INICIO)
+
+print("Modo:", "backfill por fechas" if MODO_BACKFILL else "consulta por días")
 
 if not re.fullmatch(r"[a-z][a-z0-9_]*", CATALOG):
     raise ValueError(
@@ -23,6 +34,45 @@ RAW_PATH = f"/Volumes/{CATALOG}/bronze/raw_json"
 
 print(f"URL base: {BASE_URL}")
 print(f"Destino: {RAW_PATH}")
+
+# COMMAND ----------
+
+# 02. VALIDACIÓN DEL PERÍODO HISTÓRICO
+
+from datetime import date, datetime, time as hora, timedelta, timezone
+
+if MODO_BACKFILL:
+    try:
+        inicio = date.fromisoformat(FECHA_INICIO)
+        fin = date.fromisoformat(FECHA_FIN)
+    except ValueError:
+        raise ValueError("Las fechas deben tener formato YYYY-MM-DD.")
+
+    hoy_utc = datetime.now(timezone.utc).date()
+    cantidad_dias = (fin - inicio).days + 1
+
+    if not 2 <= cantidad_dias <= 90:
+        raise ValueError("El backfill debe abarcar entre 2 y 90 días.")
+
+    if fin >= hoy_utc:
+        raise ValueError("La fecha final debe ser anterior a hoy en UTC.")
+
+    if inicio <= hoy_utc - timedelta(days=365):
+        raise ValueError("El inicio debe estar dentro de los últimos 365 días.")
+
+    DESDE_UNIX = int(
+        datetime.combine(inicio, hora.min, tzinfo=timezone.utc).timestamp()
+    )
+    HASTA_UNIX = int(
+        datetime.combine(
+            fin + timedelta(days=1), hora.min, tzinfo=timezone.utc
+        ).timestamp()
+    )
+
+    print(f"Backfill: {inicio} a {fin}, ambos incluidos.")
+    print(f"Días solicitados: {cantidad_dias}")
+else:
+    print(f"Consulta habitual: últimos {DIAS} días.")
 
 # COMMAND ----------
 
@@ -80,18 +130,30 @@ import time
 FECHA_INGESTA = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 campos_esperados = ["prices", "market_caps", "total_volumes"]
 
+if MODO_BACKFILL:
+    endpoint = "market_chart/range"
+    parametros = {
+        "vs_currency": MONEDA_REFERENCIA,
+        "from": DESDE_UNIX,
+        "to": HASTA_UNIX,
+    }
+    etiqueta = f"{FECHA_INICIO}_{FECHA_FIN}"
+else:
+    endpoint = "market_chart"
+    parametros = {
+        "vs_currency": MONEDA_REFERENCIA,
+        "days": DIAS,
+    }
+    etiqueta = f"{DIAS}dias"
+
 for moneda in MONEDAS:
-    url = f"{BASE_URL}/coins/{moneda}/market_chart"
+    url = f"{BASE_URL}/coins/{moneda}/{endpoint}"
 
     respuesta = session.get(
         url,
-        params={
-            "vs_currency": MONEDA_REFERENCIA,
-            "days": DIAS,
-        },
+        params=parametros,
         timeout=TIMEOUT,
     )
-
     respuesta.raise_for_status()
     datos = respuesta.json()
 
@@ -100,18 +162,14 @@ for moneda in MONEDAS:
 
     for campo in campos_esperados:
         if not isinstance(datos.get(campo), list) or not datos[campo]:
-            raise ValueError(f"{moneda}: campo inválido o vacío: {campo}")
+            raise ValueError(f"{moneda}: campo {campo} vacío o inválido.")
 
-    carpeta = (
-        Path(RAW_PATH)
-        / f"fecha_ingesta={FECHA_INGESTA}"
-        / moneda
-    )
+    carpeta = Path(RAW_PATH) / f"fecha_ingesta={FECHA_INGESTA}" / moneda
     carpeta.mkdir(parents=True, exist_ok=True)
 
     contenido = respuesta.content
     huella = hashlib.sha256(contenido).hexdigest()
-    archivo = carpeta / f"market_chart_{DIAS}dias_{huella}.json"
+    archivo = carpeta / f"market_chart_{etiqueta}_{huella}.json"
 
     if archivo.exists():
         estado = "ya guardado"
@@ -121,7 +179,6 @@ for moneda in MONEDAS:
         estado = "guardado"
 
     print(f"{moneda}: {len(datos['prices'])} precios | {estado}")
-
     time.sleep(2)
 
 # COMMAND ----------
