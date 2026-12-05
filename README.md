@@ -3,7 +3,7 @@
 Proyecto final del programa de Data Engineering de Tecsup.
 
 **Autor:** Antonio Porras  
-**Estado:** En desarrollo
+**Estado:** Pipeline funcional; validación y documentación en curso.
 
 ## ¿Qué queremos resolver?
 
@@ -107,14 +107,34 @@ La ejecución del pipeline se hará en Databricks.
 
 ## Avance
 
-Por ahora están creadas la estructura del proyecto y la configuración
-del entorno local. Los notebooks, las funciones y las pruebas
-todavía están pendientes de implementación.
+El pipeline ya se ejecutó de principio a fin en Databricks:
+ingesta, transformación, modelado y análisis.
 
-Las instrucciones para ejecutar el proyecto en Databricks se completarán
-en `docs/guia_ejecucion.md` conforme se validen las etapas.
+El Job `pulso_criptocoin_dia` completó una ejecución manual
+con las cinco tareas en estado `Succeeded`. Está programado
+diariamente a las 08:00, hora de Lima.
 
-La clave de la API se configurará fuera del código y no se subirá a GitHub.
+Se implementaron controles de estructura, valores, duplicados,
+cobertura horaria y relaciones del modelo. Las tres preguntas
+del proyecto tienen resultados en el notebook de análisis.
+
+Quedan pendientes las pruebas controladas de fallos, los controles
+adicionales indicados en la arquitectura y completar las plantillas
+de funciones y pruebas locales.
+
+## Documentación
+
+- [Arquitectura y límites actuales](docs/arquitectura.md)
+- [Guía de configuración y ejecución](docs/guia_ejecucion.md)
+- [Configuración del Job](jobs/cripto_workflow.yml)
+
+## Notebooks
+
+1. [Preparación](notebooks/00_setup.py)
+2. [Bronze](notebooks/01_bronze.py)
+3. [Silver](notebooks/02_silver.py)
+4. [Gold](notebooks/03_gold.py)
+5. [Validación y análisis](notebooks/04_validacion_y_analisis.py)
 
 ## Fuente
 
