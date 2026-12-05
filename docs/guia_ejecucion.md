@@ -79,6 +79,8 @@ En `01_bronze`, usar:
 
 - `catalog`: `pulso_cripto`
 - `dias`: `30`
+- `fecha_inicio`: vacío.
+- `fecha_fin`: vacío.
 
 Esto descarga el histórico de las cinco monedas y conserva los JSON
 originales en el volumen.
@@ -130,6 +132,8 @@ El notebook y el esquema mantienen el nombre `bronze`.
 En todas las tareas, configurar `catalog = pulso_cripto`.
 En la tarea `broze`, configurar además `dias = 3`.
 
+Mantener `fecha_inicio` y `fecha_fin` vacíos en la tarea `broze`.
+
 Usar Serverless y el entorno del notebook. Ejecutar las tareas
 dependientes solo cuando la anterior termine correctamente.
 Revisar la configuración de reintentos exportada.
@@ -163,9 +167,43 @@ No ejecutar `01_bronze` en este caso.
 Silver y Gold usan `overwrite`: reconstruyen sus tablas.
 Por eso es necesario conservar los archivos originales de Bronze.
 
-El parámetro `dias` consulta un período relativo al momento de ejecución.
-La versión actual no permite solicitar un rango histórico arbitrario
-mediante fecha inicial y fecha final.
+## 9. Ejecutar un backfill por fechas
+
+El backfill permite consultar nuevamente un período histórico.
+
+En el Job, seleccionar “Run now with different settings”,
+mantener seleccionadas las cinco tareas y configurar:
+
+- `catalog`: `pulso_cripto`
+- `fecha_inicio`: fecha inicial en formato YYYY-MM-DD.
+- `fecha_fin`: fecha final en formato YYYY-MM-DD.
+
+Ambas fechas deben completarse. El período incluye ambos días,
+se interpreta en UTC y debe abarcar entre 2 y 90 días completos.
+La fecha final debe ser anterior al día actual en UTC y la inicial
+debe estar dentro de los últimos 365 días.
+
+Cuando ambas fechas están completas, se ignora `dias`.
+Cuando ambas están vacías, se utiliza `dias`.
+
+Bronze conserva los JSON descargados. Silver procesa todos los
+archivos acumulados y deduplica las observaciones. Gold reconstruye
+sus tablas con el histórico disponible.
+
+Los valores indicados en “Run now with different settings” se aplican
+únicamente a esa ejecución. Mantener ambas fechas vacías en la
+configuración habitual del Job para la actualización diaria.
+
+### Prueba realizada
+
+- Período: 2026-12-01 a 2026-12-02.
+- Run ID: 594781381619547.
+- Resultado: las cinco tareas finalizaron en Succeeded.
+- Silver: 3610 observaciones y 0 registros en cuarentena.
+- Gold: 5 monedas, 31 fechas y 3610 observaciones.
+
+Estos conteos corresponden al histórico acumulado tras la prueba,
+no únicamente al período solicitado.
 
 ## Fuente
 
