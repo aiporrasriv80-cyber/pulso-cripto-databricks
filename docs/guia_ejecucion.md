@@ -205,6 +205,20 @@ configuración habitual del Job para la actualización diaria.
 Estos conteos corresponden al histórico acumulado tras la prueba,
 no únicamente al período solicitado.
 
+## 10. Prueba de calidad
+
+Importar tests/05_prueba_calidad.py como notebook en Databricks
+y ejecutar todas sus celdas con Serverless.
+
+La prueba utiliza datos sintéticos en memoria y una copia de las
+reglas de validación de Silver. No consulta la API ni escribe tablas.
+
+Comprueba un caso válido y siete casos inválidos, verificando
+automáticamente los motivos de rechazo.
+
+Resultado obtenido: 1 caso válido y 7 rechazos correctos.
+El notebook se ejecuta manualmente y no forma parte del Job.
+
 ## Fuente
 
 Powered by [CoinGecko](https://www.coingecko.com/en/api).
